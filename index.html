@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Soul Service • 1.00x–10.00x</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<style>
+:root{
+  --bg:#0a0f1e; --panel:#0e1530; --accent:#14f195;
+  --pink:#ff2e88; --cyan:#00d4ff;
+  --text:#e9f0ff; --muted:#9bb0d3;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+  background:radial-gradient(1200px 600px at 20% 10%, #081027, #050914);
+  font-family:Inter,system-ui; color:var(--text);
+}
+.app{
+  width:100%; max-width:560px;
+  border-radius:16px; overflow:hidden;
+  background:linear-gradient(180deg,#0e1530,#050914);
+  border:1px solid rgba(0,212,255,.18);
+}
+.header{
+  padding:16px; text-align:center;
+  border-bottom:1px solid rgba(0,212,255,.15);
+}
+.title{
+  font-size:22px; font-weight:800; color:#ff4ca2;
+  text-shadow:0 0 12px rgba(255,76,162,.5);
+}
+.grid{
+  display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:16px;
+}
+.card{
+  background:var(--panel); border-radius:12px; padding:14px;
+  border:1px solid rgba(20,241,149,.25);
+}
+.label{
+  font-size:11px; letter-spacing:.15em; color:var(--muted);
+}
+.odd{
+  font-size:26px; font-weight:800; color:var(--accent);
+  text-shadow:0 0 12px rgba(20,241,149,.6);
+}
+.row{display:flex; justify-content:space-between; margin-top:8px}
+.time{font-weight:700; color:#b9d6ff}
+.controls{padding:0 16px 16px}
+.btn{
+  width:100%; padding:14px; border:none; border-radius:12px;
+  background:linear-gradient(180deg,#ff2e88,#ff5fa6);
+  font-weight:800; color:white; cursor:pointer;
+}
+.btn:disabled{opacity:.6}
+.footer{
+  padding:10px 16px; font-size:12px; color:#8fa9d9;
+  border-top:1px solid rgba(0,212,255,.12);
+  display:flex; justify-content:space-between;
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+  <div class="header"><div class="title">Soul Service</div></div>
+
+  <div class="grid">
+    <div class="card"><div class="label">odd</div><div class="odd" id="odd1">x—</div><div class="row"><span>time</span><span class="time" id="time1">—</span></div></div>
+    <div class="card"><div class="label">odd</div><div class="odd" id="odd2">x—</div><div class="row"><span>time</span><span class="time" id="time2">—</span></div></div>
+    <div class="card"><div class="label">odd</div><div class="odd" id="odd3">x—</div><div class="row"><span>time</span><span class="time" id="time3">—</span></div></div>
+    <div class="card"><div class="label">odd</div><div class="odd" id="odd4">x—</div><div class="row"><span>time</span><span class="time" id="time4">—</span></div></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="generateBtn">Generate</button>
+  </div>
+
+  <div class="footer">
+    <span>v1.6 • 1.00x–10.00x</span>
+    <span id="status">Ready</span>
+  </div>
+</div>
+
+<script>
+/* ===== ORIGINAL LOGIC (UNCHANGED) ===== */
+const randInt=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const randFloat=(a,b)=>Math.random()*(b-a)+a;
+const fmt=t=>t.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+
+let lastGaps=null, isAnimating=false, nextUnlock=0, timer=null;
+
+function getOneXWinRate(){
+  return parseFloat((Math.random()*0.3+0.35).toFixed(2));
+}
+
+function buildMixedGaps(win){
+  let g,tryN=0;
+  do{
+    g=[];
+    for(let i=0;i<4;i++){
+      let gap=randInt(3,8);
+      if(win>=0.5 && Math.random()>0.5) gap+=randInt(2,6);
+      if(i>0 && gap===g[i-1]) gap++;
+      g.push(gap);
+    }
+    tryN++;
+  }while(lastGaps && JSON.stringify(g)===JSON.stringify(lastGaps) && tryN<6);
+  lastGaps=g.slice(); return g;
+}
+
+/* 🔥 ONLY CHANGE: odds capped to 1.00x–10.00x */
+function shapeOdds(){
+  const o=[];
+  for(let i=0;i<4;i++){
+    let val;
+    if(i===0) val=randFloat(1.20,3.00);
+    if(i===1) val=randFloat(2.00,4.50);
+    if(i===2) val=randFloat(1.00,2.50);
+    if(i===3) val=randFloat(3.00,9.80);
+    o.push(val.toFixed(2));
+  }
+  return o;
+}
+
+function buildSignals(gaps,odds){
+  let t=new Date(), times=[];
+  for(let i=0;i<4;i++){
+    t.setMinutes(t.getMinutes()+gaps[i]);
+    times.push(fmt(t));
+  }
+  nextUnlock=t.getTime();
+  return times.map((time,i)=>({odd:`x${odds[i]}`,time}));
+}
+
+function animate(id,val,cb){
+  let el=document.getElementById(id), c=0, t=parseFloat(val);
+  const step=t/40;
+  const i=setInterval(()=>{
+    c+=step;
+    if(c>=t){clearInterval(i);el.textContent=`x${t.toFixed(2)}`;cb&&cb();}
+    else el.textContent=`x${c.toFixed(2)}`;
+  },30);
+}
+
+function render(s){
+  [1,2,3,4].forEach(i=>{
+    document.getElementById(`odd${i}`).textContent='x0.00';
+    document.getElementById(`time${i}`).textContent='—';
+  });
+  s.forEach((v,i)=>{
+    setTimeout(()=>{
+      animate(`odd${i+1}`,v.odd.replace('x',''),()=>{
+        document.getElementById(`time${i+1}`).textContent=v.time;
+      });
+    },i*260);
+  });
+}
+
+function countdown(){
+  if(timer) clearInterval(timer);
+  timer=setInterval(()=>{
+    if(Date.now()>=nextUnlock){
+      clearInterval(timer);
+      document.getElementById('status').textContent='Ready';
+      document.getElementById('generateBtn').disabled=false;
+      return;
+    }
+    const s=Math.ceil((nextUnlock-Date.now())/1000);
+    document.getElementById('status').textContent=`Locked • ${Math.floor(s/60)}m ${s%60}s`;
+  },300);
+}
+
+function generate(){
+  if(Date.now()<nextUnlock || isAnimating) return;
+  isAnimating=true;
+  document.getElementById('generateBtn').disabled=true;
+
+  const win=getOneXWinRate();
+  const gaps=buildMixedGaps(win);
+  const odds=shapeOdds();
+  const sig=buildSignals(gaps,odds);
+
+  document.getElementById('status').textContent=
+    `Generating • gaps ${gaps.join('m ')}m`;
+
+  render(sig); countdown();
+  setTimeout(()=>isAnimating=false,2200);
+}
+
+generate();
+document.getElementById('generateBtn').onclick=generate;
+</script>
+</body>
+</html>
